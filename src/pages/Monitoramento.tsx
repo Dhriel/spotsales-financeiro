@@ -191,11 +191,12 @@ export default function Monitoramento() {
       const dataReferencia = row.evento_id ? dataLocal(row.ultimo_envio_em) : (row.vencimento || '')
       if (!dataReferencia.startsWith(mes) || (dia && dataReferencia !== dia)) return false
       const matchesSituation = situacao === 'todos' ||
-        (situacao === 'enviado' ? enviado :
+        (situacao === 'erro' ? row.ultimo_status_envio === 'erro' :
+          situacao === 'enviado' ? enviado :
           situacao === 'nao_enviados' ? naoEnviado :
           situacao === 'pendentes_hoje' ? naoEnviado && row.vencimento === hoje :
           row.situacao_monitoramento === situacao)
-      const haystack = [row.cliente, row.forma_pgt, row.ultimo_canal_envio, row.ultima_observacao]
+      const haystack = [row.cliente, row.forma_pgt, row.ultimo_canal_envio, row.ultima_observacao, row.ultimo_erro]
         .filter(Boolean)
         .join(' ')
         .toLocaleLowerCase('pt-BR')
@@ -223,6 +224,14 @@ export default function Monitoramento() {
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const visibleRows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+  const hoje = dataLocal(new Date().toISOString())
+  const errosHoje = rows.filter((row) => row.ultimo_status_envio === 'erro' && dataLocal(row.ultimo_envio_em) === hoje).length
+  const verErros = (somenteHoje: boolean) => {
+    if (somenteHoje) { setMes(hoje.slice(0, 7)); setDia(hoje) } else { setDia('') }
+    setCliente('')
+    setSearch('')
+    setSituacao('erro')
+  }
 
   return (
     <div className="space-y-6 font-body">
@@ -253,6 +262,13 @@ export default function Monitoramento() {
         <Metric icon={UserRound} label="Manuais" value={totals.manuais} tone="blue" />
       </div>
 
+      {!loading && !error && errosHoje > 0 && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+          <div className="flex items-center gap-2"><AlertCircle size={18} /><span><strong>{errosHoje} erro{errosHoje === 1 ? '' : 's'} registrado{errosHoje === 1 ? '' : 's'} hoje.</strong> O histórico inclui falhas mesmo se houve envio posterior.</span></div>
+          <button type="button" onClick={() => verErros(true)} className="rounded-lg bg-red-700 px-3 py-2 text-xs font-semibold text-white hover:bg-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500">Ver erros de hoje</button>
+        </div>
+      )}
+
       <section className="overflow-hidden rounded-2xl border border-brand-100/70 bg-white shadow-sm">
         <div className="flex flex-wrap items-end gap-3 border-b border-brand-100/70 px-4 py-3">
           <label className="text-xs font-semibold text-gray-600">Mês <input type="month" value={mes} onChange={(event) => { setMes(event.target.value); setDia('') }} className="ml-2 rounded-lg border border-gray-200 px-2 py-1.5" /></label>
@@ -274,6 +290,7 @@ export default function Monitoramento() {
         </div>
         <div className="border-b border-brand-100/70 px-4 py-4">
           <p className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gray-500"><Filter size={14} className="text-brand-600" /> Filtrar por situação</p>
+          <div className="mb-3 flex flex-wrap gap-2"><button type="button" onClick={() => verErros(true)} className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-800 hover:bg-red-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"><AlertCircle size={14} /> Erros de hoje ({errosHoje})</button><button type="button" onClick={() => verErros(false)} className="rounded-xl border border-red-200 bg-white px-3.5 py-2 text-xs font-semibold text-red-800 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500">Erros do mês selecionado</button></div>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por situação">
             {filtros.map((filtro) => (
               <button
