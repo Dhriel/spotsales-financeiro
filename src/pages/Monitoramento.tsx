@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
   Check,
@@ -58,6 +58,8 @@ const foco = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring
 
 const dataHora = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' })
 const nomeMes = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' })
+const soMes = new Intl.DateTimeFormat('pt-BR', { month: 'long' })
+const letraSemana = new Intl.DateTimeFormat('pt-BR', { weekday: 'narrow' })
 
 function somarMes(mes: string, delta: number) {
   const [ano, numero] = mes.split('-').map(Number)
@@ -143,6 +145,15 @@ export default function Monitoramento() {
     [falhasFluxo, mes, dia, busca],
   )
 
+  // Pontos do seletor: verde nos dias com envio, vermelho nos dias com erro pendente.
+  const marcas = useMemo(() => {
+    const doMes = montarItens(cobrancas, envios, { mes, dia: '' }).filter((item) => item.grupo === 'falhou')
+    return {
+      certo: new Set(envios.filter(deuCerto).map((envio) => dataLocal(envio.data_envio))),
+      erro: new Set(linhasPorDia(doMes, { mes, dia: '' }).map((linha) => linha.dia)),
+    }
+  }, [cobrancas, envios, mes])
+
   const porGrupo = (grupo: Grupo) => itens.filter((item) => item.grupo === grupo)
   const lista = linhasPorDia(porGrupo(aba), { mes, dia })
   const resolvidos = linhasPorDia(porGrupo('resolvido'), { mes, dia })
@@ -153,13 +164,12 @@ export default function Monitoramento() {
     : `em ${nomeMes.format(new Date(ano, numeroMes - 1, 1))}`
 
   const irParaMes = (novo: string) => { setMes(novo); setDia('') }
-  const escolherDia = (novo: string) => { setDia(novo); if (novo) setMes(novo.slice(0, 7)) }
 
   const alternar = (chave: string) => setAberto((atual) => (atual === chave ? null : chave))
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
+      <header>
         <div className="flex items-center gap-2">
           <h2 className="font-headline text-xl font-bold tracking-tight text-gray-900">Monitoramento</h2>
           <button type="button" onClick={load} disabled={loading} aria-label="Atualizar" title="Atualizar" className={`rounded-lg p-2 text-gray-500 hover:bg-white hover:text-gray-900 disabled:opacity-50 ${foco}`}>
@@ -167,16 +177,9 @@ export default function Monitoramento() {
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" aria-pressed={dia === hoje} onClick={() => escolherDia(dia === hoje ? '' : hoje)} className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${foco} ${dia === hoje ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-400'}`}>Hoje</button>
-          <div className="flex items-center rounded-lg border border-gray-200 bg-white">
-            <button type="button" aria-label="Mês anterior" onClick={() => irParaMes(somarMes(mes, -1))} className={`rounded-l-lg p-1.5 text-gray-500 hover:text-gray-900 ${foco}`}><ChevronLeft size={17} aria-hidden="true" /></button>
-            <button type="button" onClick={() => irParaMes(mes)} title="Ver o mês inteiro" className={`min-w-32 px-2 py-1.5 text-xs font-semibold first-letter:uppercase ${foco} ${dia ? 'text-gray-500' : 'text-gray-900'}`}>{nomeMes.format(new Date(ano, numeroMes - 1, 1))}</button>
-            <button type="button" aria-label="Próximo mês" onClick={() => irParaMes(somarMes(mes, 1))} className={`rounded-r-lg p-1.5 text-gray-500 hover:text-gray-900 ${foco}`}><ChevronRight size={17} aria-hidden="true" /></button>
-          </div>
-          <input type="date" aria-label="Escolher um dia" value={dia} onChange={(e) => escolherDia(e.target.value)} className={`rounded-lg border border-gray-200 bg-white px-3 py-1 text-xs text-gray-700 ${foco}`} />
-        </div>
       </header>
+
+      <FiltroDias mes={mes} dia={dia} hoje={hoje} comEnvio={marcas.certo} comErro={marcas.erro} onMes={irParaMes} onDia={setDia} />
 
       {erro ? (
         <div role="alert" className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
@@ -246,6 +249,71 @@ export default function Monitoramento() {
   )
 }
 
+function FiltroDias({ mes, dia, hoje, comEnvio, comErro, onMes, onDia }: {
+  mes: string
+  dia: string
+  hoje: string
+  comEnvio: Set<string>
+  comErro: Set<string>
+  onMes: (mes: string) => void
+  onDia: (dia: string) => void
+}) {
+  const faixa = useRef<HTMLDivElement>(null)
+  const [ano, numero] = mes.split('-').map(Number)
+  const dias = Array.from({ length: new Date(ano, numero, 0).getDate() }, (_, i) => `${mes}-${String(i + 1).padStart(2, '0')}`)
+  const titulo = (ano === Number(hoje.slice(0, 4)) ? soMes : nomeMes).format(new Date(ano, numero - 1, 1))
+
+  // Em telas estreitas, deixa o dia escolhido (ou hoje) visível.
+  useEffect(() => {
+    const caixa = faixa.current
+    const alvo = caixa?.querySelector<HTMLElement>('[data-alvo]')
+    if (caixa && alvo) caixa.scrollLeft = alvo.offsetLeft - caixa.clientWidth / 2
+  }, [mes, dia])
+
+  const atalho = (ativo: boolean) => `rounded-lg px-3 py-1 text-xs font-semibold ${foco} ${ativo ? 'bg-gray-900 text-white' : 'text-gray-600 hover:bg-gray-100'}`
+
+  return (
+    <div className="rounded-xl border border-gray-200 bg-white p-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 pb-2">
+        <div className="flex items-center gap-1">
+          <button type="button" aria-label="Mês anterior" title="Mês anterior" onClick={() => onMes(somarMes(mes, -1))} className={`rounded-md p-1 text-gray-400 hover:text-gray-900 ${foco}`}><ChevronLeft size={15} aria-hidden="true" /></button>
+          <span className="text-[13px] font-bold text-gray-900 first-letter:uppercase">{titulo}</span>
+          <button type="button" aria-label="Próximo mês" title="Próximo mês" onClick={() => onMes(somarMes(mes, 1))} className={`rounded-md p-1 text-gray-400 hover:text-gray-900 ${foco}`}><ChevronRight size={15} aria-hidden="true" /></button>
+        </div>
+        <div className="flex items-center gap-1">
+          <button type="button" aria-pressed={!dia} onClick={() => onDia('')} className={atalho(!dia)}>Mês inteiro</button>
+          <button type="button" aria-pressed={dia === hoje} onClick={() => { onMes(hoje.slice(0, 7)); onDia(hoje) }} className={atalho(dia === hoje)}>Hoje</button>
+        </div>
+      </div>
+
+      <div ref={faixa} role="group" aria-label="Escolher o dia" className="relative flex gap-1 overflow-x-auto p-0.5">
+        {dias.map((data) => {
+          const [a, m, d] = data.split('-').map(Number)
+          const ativo = dia === data
+          const erro = comErro.has(data)
+          const envio = comEnvio.has(data)
+          const situacao = erro ? ', com erro' : envio ? ', com envio' : ''
+          return (
+            <button
+              key={data}
+              type="button"
+              aria-pressed={ativo}
+              aria-label={`Dia ${d}${situacao}`}
+              data-alvo={ativo || (!dia && data === hoje) ? true : undefined}
+              onClick={() => onDia(ativo ? '' : data)}
+              className={`flex min-w-8 flex-1 flex-col items-center rounded-lg border py-1 ${foco} ${ativo ? 'border-gray-900 bg-gray-900 text-white' : data === hoje ? 'border-gray-900 text-gray-900 hover:bg-gray-100' : 'border-transparent text-gray-700 hover:bg-gray-100'}`}
+            >
+              <span className={`text-[10px] uppercase ${ativo ? 'text-gray-300' : 'text-gray-400'}`}>{letraSemana.format(new Date(a, m - 1, d))}</span>
+              <span className="text-[13px] font-semibold tabular-nums">{d}</span>
+              <span aria-hidden="true" className={`mt-0.5 h-1.5 w-1.5 rounded-full ${erro ? 'bg-red-500' : envio ? 'bg-emerald-500' : 'bg-transparent'}`} />
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 function Recolhido({ titulo, legenda, children }: { titulo: string; legenda: string; children: React.ReactNode }) {
   return (
     <details className="group overflow-hidden rounded-2xl border border-gray-200 bg-white">
@@ -256,6 +324,18 @@ function Recolhido({ titulo, legenda, children }: { titulo: string; legenda: str
       </summary>
       <div className="border-t border-gray-100">{children}</div>
     </details>
+  )
+}
+
+/** Quando deu certo: WhatsApp em verde, e-mail em azul. */
+function CanaisEnviados({ canal }: { canal: string | null }) {
+  const canais = canaisDe(canal)
+  if (!canais.length) return <>{nomeCanal(canal)}</>
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-2">
+      {canais.includes('whatsapp') && <span className="inline-flex items-center gap-1 font-semibold text-emerald-700"><MessageCircle size={13} aria-hidden="true" />WhatsApp</span>}
+      {canais.includes('email') && <span className="inline-flex items-center gap-1 font-semibold text-blue-700"><Mail size={13} aria-hidden="true" />E-mail</span>}
+    </span>
   )
 }
 
@@ -314,7 +394,7 @@ function Cartao({ linha, aberto, onClick }: { linha: Linha; aberto: boolean; onC
         <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${cor}`}><Icon size={13} strokeWidth={3} aria-hidden="true" /><span className="sr-only">{rotulo}</span></span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px] font-semibold text-gray-900">{cobranca.cliente || 'Cliente não identificado'}</span>
-          {situacao && <span className={`flex items-center gap-1.5 text-xs font-medium ${texto}`}><Canais canal={canal} />{situacao}</span>}
+          {situacao && <span className={`flex items-center gap-1.5 text-xs font-medium ${texto}`}>{grupo === 'certo' ? <CanaisEnviados canal={canal} /> : <><Canais canal={canal} />{situacao}</>}</span>}
           {descricao && <span className="block break-words text-[11px] text-gray-500">{descricao}</span>}
           <span className="mt-1 block text-[11px] tabular-nums text-gray-500 sm:hidden">{cobranca.valor == null ? '—' : formatCurrency(cobranca.valor)} · vence {formatDate(cobranca.vencimento)}</span>
         </span>
@@ -339,7 +419,7 @@ function Cartao({ linha, aberto, onClick }: { linha: Linha; aberto: boolean; onC
                       : <Clock3 size={14} aria-label="Sem confirmação" className="mt-0.5 shrink-0 text-amber-600" />}
                   <div className="min-w-0">
                     <p className="text-gray-800">
-                      <span className="tabular-nums">{dataHora.format(new Date(envio.data_envio))}</span> · {nomeCanal(envio.canal_envio)}
+                      <span className="tabular-nums">{dataHora.format(new Date(envio.data_envio))}</span> · {deuCerto(envio) ? <CanaisEnviados canal={envio.canal_envio} /> : nomeCanal(envio.canal_envio)}
                       {envio.origem ? ` · ${envio.origem === 'manual' ? 'manual' : 'automático'}` : ''}
                       {envio.observacao ? ` · ${envio.observacao}` : ''}
                     </p>
