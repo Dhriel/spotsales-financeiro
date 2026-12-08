@@ -157,23 +157,23 @@ export default function Monitoramento() {
   const alternar = (id: number) => setAberto((atual) => (atual === id ? null : id))
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5">
+    <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <h2 className="font-headline text-2xl font-extrabold tracking-tight text-gray-900">Monitoramento</h2>
+          <h2 className="font-headline text-xl font-bold tracking-tight text-gray-900">Monitoramento</h2>
           <button type="button" onClick={load} disabled={loading} aria-label="Atualizar" title="Atualizar" className={`rounded-lg p-2 text-gray-500 hover:bg-white hover:text-gray-900 disabled:opacity-50 ${foco}`}>
             <RefreshCw size={17} aria-hidden="true" className={loading ? 'motion-safe:animate-spin' : ''} />
           </button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" aria-pressed={dia === hoje} onClick={() => escolherDia(dia === hoje ? '' : hoje)} className={`rounded-lg border px-4 py-2 text-sm font-semibold ${foco} ${dia === hoje ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-400'}`}>Hoje</button>
+          <button type="button" aria-pressed={dia === hoje} onClick={() => escolherDia(dia === hoje ? '' : hoje)} className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${foco} ${dia === hoje ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-400'}`}>Hoje</button>
           <div className="flex items-center rounded-lg border border-gray-200 bg-white">
-            <button type="button" aria-label="Mês anterior" onClick={() => irParaMes(somarMes(mes, -1))} className={`rounded-l-lg p-2 text-gray-500 hover:text-gray-900 ${foco}`}><ChevronLeft size={17} aria-hidden="true" /></button>
-            <button type="button" onClick={() => irParaMes(mes)} title="Ver o mês inteiro" className={`min-w-40 px-2 py-2 text-sm font-semibold first-letter:uppercase ${foco} ${dia ? 'text-gray-500' : 'text-gray-900'}`}>{nomeMes.format(new Date(ano, numeroMes - 1, 1))}</button>
-            <button type="button" aria-label="Próximo mês" onClick={() => irParaMes(somarMes(mes, 1))} className={`rounded-r-lg p-2 text-gray-500 hover:text-gray-900 ${foco}`}><ChevronRight size={17} aria-hidden="true" /></button>
+            <button type="button" aria-label="Mês anterior" onClick={() => irParaMes(somarMes(mes, -1))} className={`rounded-l-lg p-1.5 text-gray-500 hover:text-gray-900 ${foco}`}><ChevronLeft size={17} aria-hidden="true" /></button>
+            <button type="button" onClick={() => irParaMes(mes)} title="Ver o mês inteiro" className={`min-w-32 px-2 py-1.5 text-xs font-semibold first-letter:uppercase ${foco} ${dia ? 'text-gray-500' : 'text-gray-900'}`}>{nomeMes.format(new Date(ano, numeroMes - 1, 1))}</button>
+            <button type="button" aria-label="Próximo mês" onClick={() => irParaMes(somarMes(mes, 1))} className={`rounded-r-lg p-1.5 text-gray-500 hover:text-gray-900 ${foco}`}><ChevronRight size={17} aria-hidden="true" /></button>
           </div>
-          <input type="date" aria-label="Escolher um dia" value={dia} onChange={(e) => escolherDia(e.target.value)} className={`rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-700 ${foco}`} />
+          <input type="date" aria-label="Escolher um dia" value={dia} onChange={(e) => escolherDia(e.target.value)} className={`rounded-lg border border-gray-200 bg-white px-3 py-1 text-xs text-gray-700 ${foco}`} />
         </div>
       </header>
 
@@ -190,25 +190,25 @@ export default function Monitoramento() {
         <>
           <div className="grid gap-3 sm:grid-cols-3" role="group" aria-label="Escolher o que ver">
             {abas.map(({ id, titulo, legenda, icon: Icon, cor, ativo }) => (
-              <button key={id} type="button" aria-pressed={aba === id} onClick={() => setAba(id)} className={`flex items-center gap-4 rounded-2xl border bg-white p-4 text-left transition-colors ${foco} ${aba === id ? ativo : 'border-gray-200 hover:border-gray-400'}`}>
-                <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-full ${cor}`}><Icon size={22} strokeWidth={3} aria-hidden="true" /></span>
+              <button key={id} type="button" aria-pressed={aba === id} onClick={() => setAba(id)} className={`flex items-center gap-3 rounded-xl border bg-white px-4 py-3 text-left transition-colors ${foco} ${aba === id ? ativo : 'border-gray-200 hover:border-gray-400'}`}>
+                <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${cor}`}><Icon size={13} strokeWidth={3} aria-hidden="true" /></span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-bold text-gray-900">{titulo}</span>
-                  <span className="block text-xs text-gray-500">{legenda}</span>
+                  <span className="block text-[13px] font-semibold text-gray-900">{titulo}</span>
+                  <span className="block text-[11px] text-gray-500">{legenda}</span>
                 </span>
-                <span className="font-headline text-3xl font-extrabold tabular-nums text-gray-900">{porGrupo(id).length}</span>
+                <span className="font-headline text-xl font-bold tabular-nums text-gray-900">{porGrupo(id).length}</span>
               </button>
             ))}
           </div>
 
           <div className="relative">
             <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-            <input type="search" name="cliente" autoComplete="off" aria-label="Buscar cliente" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar cliente…" className={`w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-9 pr-3 text-sm text-gray-900 ${foco}`} />
+            <input type="search" name="cliente" autoComplete="off" aria-label="Buscar cliente" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar cliente…" className={`w-full rounded-xl border border-gray-200 bg-white py-2 pl-9 pr-3 text-xs text-gray-900 ${foco}`} />
           </div>
 
           <section aria-live="polite" className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
             {lista.length === 0 ? (
-              <p className="px-4 py-12 text-center text-sm text-gray-500">
+              <p className="px-4 py-12 text-center text-xs text-gray-500">
                 {aba === 'falhou' ? `Nenhum erro pendente ${tituloPeriodo}.` : aba === 'certo' ? `Nenhum envio confirmado ${tituloPeriodo}.` : `Nada aguardando ${tituloPeriodo}.`}
               </p>
             ) : (
@@ -217,7 +217,7 @@ export default function Monitoramento() {
               </ul>
             )}
             {lista.length > limite && (
-              <button type="button" onClick={() => setLimite((n) => n + PAGE_SIZE)} className={`w-full border-t border-gray-100 py-3 text-sm font-semibold text-blue-700 hover:bg-gray-50 ${foco}`}>Mostrar mais ({lista.length - limite})</button>
+              <button type="button" onClick={() => setLimite((n) => n + PAGE_SIZE)} className={`w-full border-t border-gray-100 py-2.5 text-xs font-semibold text-blue-700 hover:bg-gray-50 ${foco}`}>Mostrar mais ({lista.length - limite})</button>
             )}
           </section>
 
@@ -233,7 +233,7 @@ export default function Monitoramento() {
             <Recolhido titulo={`Falhas da automação (${fluxo.length})`} legenda="Erro do n8n, sem cliente identificado">
               <ul className="divide-y divide-gray-100">
                 {fluxo.map((falha) => (
-                  <li key={falha.id} className="px-4 py-3 text-sm">
+                  <li key={falha.id} className="px-4 py-2.5 text-xs">
                     <p className="text-xs tabular-nums text-gray-500">{dataHora.format(new Date(falha.iniciado_em))}</p>
                     <p className="mt-0.5 break-words text-gray-700">{falha.texto}</p>
                   </li>
@@ -254,8 +254,8 @@ function Recolhido({ titulo, legenda, children }: { titulo: string; legenda: str
     <details className="group overflow-hidden rounded-2xl border border-gray-200 bg-white">
       <summary className={`flex cursor-pointer list-none items-center gap-3 px-4 py-3 hover:bg-gray-50 ${foco}`}>
         <ChevronDown size={16} aria-hidden="true" className="text-gray-400 transition-transform group-open:rotate-180" />
-        <span className="text-sm font-semibold text-gray-700">{titulo}</span>
-        <span className="text-xs text-gray-500">{legenda}</span>
+        <span className="text-[13px] font-semibold text-gray-700">{titulo}</span>
+        <span className="text-[11px] text-gray-500">{legenda}</span>
       </summary>
       <div className="border-t border-gray-100">{children}</div>
     </details>
@@ -280,23 +280,23 @@ function Linha({ item, aberto, onClick }: { item: Item; aberto: boolean; onClick
 
   return (
     <li className={grupo === 'falhou' ? 'border-l-4 border-l-red-600' : ''}>
-      <button type="button" aria-expanded={aberto} onClick={onClick} className={`flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600`}>
-        <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${cor}`}><Icon size={16} strokeWidth={3} aria-hidden="true" /><span className="sr-only">{rotulo}</span></span>
+      <button type="button" aria-expanded={aberto} onClick={onClick} className={`flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600`}>
+        <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${cor}`}><Icon size={13} strokeWidth={3} aria-hidden="true" /><span className="sr-only">{rotulo}</span></span>
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-2"><span className="truncate text-sm font-bold text-gray-900">{cobranca.cliente || 'Cliente não identificado'}</span><Canais canal={destaque?.canal_envio || null} /></span>
-          <span className={`block text-sm ${texto}`}>{resumo}</span>
-          {motivo && <span className="mt-0.5 block break-words text-xs text-gray-500">Motivo: {motivo}</span>}
+          <span className="flex items-center gap-2"><span className="truncate text-[13px] font-semibold text-gray-900">{cobranca.cliente || 'Cliente não identificado'}</span><Canais canal={destaque?.canal_envio || null} /></span>
+          <span className={`block text-xs ${texto}`}>{resumo}</span>
+          {motivo && <span className="mt-0.5 block break-words text-[11px] text-gray-500">Motivo: {motivo}</span>}
           <span className="mt-1 block text-xs tabular-nums text-gray-500 sm:hidden">{cobranca.valor == null ? '—' : formatCurrency(cobranca.valor)} · vence {formatDate(cobranca.vencimento)}</span>
         </span>
         <span className="hidden shrink-0 text-right sm:block">
-          <span className="block text-sm font-semibold tabular-nums text-gray-900">{cobranca.valor == null ? '—' : formatCurrency(cobranca.valor)}</span>
-          <span className="block text-xs tabular-nums text-gray-500">vence {formatDate(cobranca.vencimento)}</span>
+          <span className="block text-[13px] font-semibold tabular-nums text-gray-900">{cobranca.valor == null ? '—' : formatCurrency(cobranca.valor)}</span>
+          <span className="block text-[11px] tabular-nums text-gray-500">vence {formatDate(cobranca.vencimento)}</span>
         </span>
         <ChevronDown size={16} aria-hidden="true" className={`shrink-0 text-gray-400 transition-transform ${aberto ? 'rotate-180' : ''}`} />
       </button>
 
       {aberto && (
-        <div className="bg-gray-50 px-4 py-3 sm:pl-16">
+        <div className="bg-gray-50 px-4 py-3 sm:pl-[52px]">
           <p className="text-xs text-gray-600">Pagamento: <strong>{cobranca.status_pagamento || '—'}</strong>{cobranca.forma_pgt ? ` · ${cobranca.forma_pgt}` : ''}</p>
           {historico.length === 0 ? (
             <p className="mt-2 text-xs text-gray-500">Nenhum envio registrado para esta cobrança.</p>
