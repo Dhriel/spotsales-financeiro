@@ -20,13 +20,14 @@ import {
   dataLocal,
   deuCerto,
   falhou,
+  linhasPorDia,
   montarItens,
   nomeCanal,
   noPeriodo,
   type Cobranca,
   type Envio,
   type Grupo,
-  type Item,
+  type Linha,
 } from '../lib/monitoramento'
 
 interface FalhaFluxo {
@@ -96,7 +97,7 @@ export default function Monitoramento() {
   const [mes, setMes] = useState(hoje.slice(0, 7))
   const [dia, setDia] = useState('')
   const [busca, setBusca] = useState('')
-  const [aberto, setAberto] = useState<number | null>(null)
+  const [aberto, setAberto] = useState<string | null>(null)
   const [limite, setLimite] = useState(PAGE_SIZE)
 
   const load = useCallback(async () => {
@@ -143,8 +144,8 @@ export default function Monitoramento() {
   )
 
   const porGrupo = (grupo: Grupo) => itens.filter((item) => item.grupo === grupo)
-  const lista = porGrupo(aba)
-  const resolvidos = porGrupo('resolvido')
+  const lista = linhasPorDia(porGrupo(aba), { mes, dia })
+  const resolvidos = linhasPorDia(porGrupo('resolvido'), { mes, dia })
 
   const [ano, numeroMes] = mes.split('-').map(Number)
   const tituloPeriodo = dia
@@ -154,7 +155,7 @@ export default function Monitoramento() {
   const irParaMes = (novo: string) => { setMes(novo); setDia('') }
   const escolherDia = (novo: string) => { setDia(novo); if (novo) setMes(novo.slice(0, 7)) }
 
-  const alternar = (id: number) => setAberto((atual) => (atual === id ? null : id))
+  const alternar = (chave: string) => setAberto((atual) => (atual === chave ? null : chave))
 
   return (
     <div className="space-y-6">
@@ -212,9 +213,7 @@ export default function Monitoramento() {
                 {aba === 'falhou' ? `Nenhum erro pendente ${tituloPeriodo}.` : aba === 'certo' ? `Nenhum envio confirmado ${tituloPeriodo}.` : `Nada aguardando ${tituloPeriodo}.`}
               </p>
             ) : (
-              <ul className="divide-y divide-gray-100">
-                {lista.slice(0, limite).map((item) => <Linha key={item.cobranca.lancamento_id} item={item} aberto={aberto === item.cobranca.lancamento_id} onClick={() => alternar(item.cobranca.lancamento_id)} />)}
-              </ul>
+              <Dias linhas={lista.slice(0, limite)} todas={lista} aba={aba} hoje={hoje} aberto={aberto} onClick={alternar} />
             )}
             {lista.length > limite && (
               <button type="button" onClick={() => setLimite((n) => n + PAGE_SIZE)} className={`w-full border-t border-gray-100 py-2.5 text-xs font-semibold text-blue-700 hover:bg-gray-50 ${foco}`}>Mostrar mais ({lista.length - limite})</button>
@@ -223,9 +222,7 @@ export default function Monitoramento() {
 
           {aba === 'falhou' && resolvidos.length > 0 && (
             <Recolhido titulo={`Erros já resolvidos (${resolvidos.length})`} legenda="Não precisa fazer nada">
-              <ul className="divide-y divide-gray-100">
-                {resolvidos.map((item) => <Linha key={item.cobranca.lancamento_id} item={item} aberto={aberto === item.cobranca.lancamento_id} onClick={() => alternar(item.cobranca.lancamento_id)} />)}
-              </ul>
+              <Dias linhas={resolvidos} todas={resolvidos} aba="falhou" hoje={hoje} aberto={aberto} onClick={alternar} />
             </Recolhido>
           )}
 
@@ -266,27 +263,60 @@ function Canais({ canal }: { canal: string | null }) {
   const canais = canaisDe(canal)
   if (!canais.length) return null
   return (
-    <span className="inline-flex items-center gap-1 text-gray-400" role="img" aria-label={nomeCanal(canal)} title={nomeCanal(canal)}>
+    <span className="inline-flex items-center gap-1" aria-hidden="true">
       {canais.includes('whatsapp') && <MessageCircle size={14} aria-hidden="true" />}
       {canais.includes('email') && <Mail size={14} aria-hidden="true" />}
     </span>
   )
 }
 
-function Linha({ item, aberto, onClick }: { item: Item; aberto: boolean; onClick: () => void }) {
-  const { cobranca, grupo, destaque, historico, resumo } = item
+const diaSemana = new Intl.DateTimeFormat('pt-BR', { weekday: 'long' })
+
+function tituloDia(dia: string, aba: Aba, hoje: string) {
+  if (!dia) return 'Sem data'
+  const [a, m, d] = dia.split('-').map(Number)
+  const semana = dia === hoje ? 'hoje' : diaSemana.format(new Date(a, m - 1, d))
+  const data = `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}`
+  return `${aba === 'aguardando' ? 'Vence ' : ''}${data} · ${semana}`
+}
+
+function Dias({ linhas, todas, aba, hoje, aberto, onClick }: { linhas: Linha[]; todas: Linha[]; aba: Aba; hoje: string; aberto: string | null; onClick: (chave: string) => void }) {
+  const dias = [...new Set(linhas.map((linha) => linha.dia))]
+  return (
+    <>
+      {dias.map((dia) => {
+        const total = todas.filter((linha) => linha.dia === dia).length
+        return (
+          <div key={dia}>
+            <h3 className="flex items-baseline justify-between border-y border-gray-200 bg-gray-100 px-4 py-1.5 text-xs font-bold text-gray-800">
+              <span>{tituloDia(dia, aba, hoje)}</span>
+              <span className="text-[11px] font-medium tabular-nums text-gray-500">{total} cliente{total === 1 ? '' : 's'}</span>
+            </h3>
+            <ul className="divide-y divide-gray-100">
+              {linhas.filter((linha) => linha.dia === dia).map((linha) => <Cartao key={linha.chave} linha={linha} aberto={aberto === linha.chave} onClick={() => onClick(linha.chave)} />)}
+            </ul>
+          </div>
+        )
+      })}
+    </>
+  )
+}
+
+function Cartao({ linha, aberto, onClick }: { linha: Linha; aberto: boolean; onClick: () => void }) {
+  const { item, canal, descricao } = linha
+  const { cobranca, grupo, historico } = item
   const { icon: Icon, cor, texto, rotulo } = visual[grupo]
-  const motivo = grupo === 'falhou' ? destaque?.erro_detalhe || destaque?.observacao : null
+  const situacao = grupo === 'falhou' ? `${canal} não enviado` : canal
 
   return (
     <li className={grupo === 'falhou' ? 'border-l-4 border-l-red-600' : ''}>
       <button type="button" aria-expanded={aberto} onClick={onClick} className={`flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600`}>
         <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full ${cor}`}><Icon size={13} strokeWidth={3} aria-hidden="true" /><span className="sr-only">{rotulo}</span></span>
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-2"><span className="truncate text-[13px] font-semibold text-gray-900">{cobranca.cliente || 'Cliente não identificado'}</span><Canais canal={destaque?.canal_envio || null} /></span>
-          <span className={`block text-xs ${texto}`}>{resumo}</span>
-          {motivo && <span className="mt-0.5 block break-words text-[11px] text-gray-500">Motivo: {motivo}</span>}
-          <span className="mt-1 block text-xs tabular-nums text-gray-500 sm:hidden">{cobranca.valor == null ? '—' : formatCurrency(cobranca.valor)} · vence {formatDate(cobranca.vencimento)}</span>
+          <span className="block truncate text-[13px] font-semibold text-gray-900">{cobranca.cliente || 'Cliente não identificado'}</span>
+          {situacao && <span className={`flex items-center gap-1.5 text-xs font-medium ${texto}`}><Canais canal={canal} />{situacao}</span>}
+          {descricao && <span className="block break-words text-[11px] text-gray-500">{descricao}</span>}
+          <span className="mt-1 block text-[11px] tabular-nums text-gray-500 sm:hidden">{cobranca.valor == null ? '—' : formatCurrency(cobranca.valor)} · vence {formatDate(cobranca.vencimento)}</span>
         </span>
         <span className="hidden shrink-0 text-right sm:block">
           <span className="block text-[13px] font-semibold tabular-nums text-gray-900">{cobranca.valor == null ? '—' : formatCurrency(cobranca.valor)}</span>

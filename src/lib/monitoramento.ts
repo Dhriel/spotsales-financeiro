@@ -138,3 +138,56 @@ export function montarItens(cobrancas: Cobranca[], envios: Envio[], periodo: Per
       : (a.cobranca.vencimento || '').localeCompare(b.cobranca.vencimento || ''),
   )
 }
+
+export interface Linha {
+  chave: string
+  item: Item
+  /** Dia do envio; para o que ainda não foi enviado, o vencimento. */
+  dia: string
+  /** "WhatsApp", "E-mail" ou "WhatsApp e E-mail". */
+  canal: string
+  descricao: string
+}
+
+const unicos = (textos: (string | null)[]) => [...new Set(textos.filter(Boolean))].join(' · ')
+const juntarCanais = (envios: Envio[]) => nomeCanal(envios.map((e) => e.canal_envio || '').join(' '))
+
+/** Abre cada cobrança em linhas por dia: quem recebeu em mais de um dia aparece em todos eles. */
+export function linhasPorDia(itens: Item[], periodo: Periodo): Linha[] {
+  const linhas = itens.flatMap((item): Linha[] => {
+    const { cobranca, grupo, destaque, historico, resumo } = item
+    const id = cobranca.lancamento_id
+
+    if (grupo === 'aguardando') {
+      return [{ chave: `${id}`, item, dia: cobranca.vencimento || '', canal: '', descricao: resumo }]
+    }
+
+    if (grupo === 'certo') {
+      const enviados = historico.filter((e) => deuCerto(e) && noPeriodo(dataLocal(e.data_envio), periodo))
+      const dias = [...new Set(enviados.map((e) => dataLocal(e.data_envio)))]
+      return dias.map((dia) => {
+        const doDia = enviados.filter((e) => dataLocal(e.data_envio) === dia)
+        const falhaAntes = historico.find((e) => falhou(e) && dataLocal(e.data_envio) <= dia)
+        const descricao = unicos([
+          ...doDia.map((e) => e.observacao),
+          doDia.some((e) => e.origem === 'manual') ? 'envio manual' : null,
+          falhaAntes ? `tinha falhado em ${diaMes(falhaAntes.data_envio)}, já resolvido` : null,
+        ])
+        return { chave: `${id}-${dia}`, item, dia, canal: juntarCanais(doDia), descricao }
+      })
+    }
+
+    if (!destaque) return []
+    const dia = dataLocal(destaque.data_envio)
+    const foi = historico.filter((e) => deuCerto(e) && dataLocal(e.data_envio) === dia)
+    const descricao = grupo === 'falhou'
+      ? unicos([destaque.erro_detalhe || destaque.observacao, foi.length ? `o ${juntarCanais(foi)} foi enviado` : null])
+      : resumo
+    return [{ chave: `${id}-${dia}`, item, dia, canal: nomeCanal(destaque.canal_envio), descricao }]
+  })
+
+  // Envios: dia mais recente primeiro. Aguardando: vencimento mais próximo primeiro.
+  const sentido = itens[0]?.grupo === 'aguardando' ? -1 : 1
+  return linhas.sort((a, b) => sentido * b.dia.localeCompare(a.dia)
+    || (a.item.cobranca.cliente || '').localeCompare(b.item.cobranca.cliente || '', 'pt-BR'))
+}
